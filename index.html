@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>服装天気</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #4fc3f7 0%, #2196f3 50%, #1565c0 100%);
+  color: white;
+  transition: background 1.2s ease;
+  padding-bottom: 40px;
+}
+
+/* ── 動的グラデーション ── */
+body.sunny-day    { background: linear-gradient(180deg, #5bbfe8 0%, #3498db 45%, #1a6aa8 100%); }
+body.sunny-morn   { background: linear-gradient(180deg, #ffd580 0%, #f39c12 50%, #e67e22 100%); }
+body.sunny-eve    { background: linear-gradient(180deg, #ff8c69 0%, #e74c3c 50%, #c0392b 100%); }
+body.partly-cloud { background: linear-gradient(180deg, #6a9eb5 0%, #4a7a92 50%, #2c5a70 100%); }
+body.cloudy       { background: linear-gradient(180deg, #7f8c8d 0%, #5d6d7e 50%, #2c3e50 100%); }
+body.rainy        { background: linear-gradient(180deg, #5d7a8a 0%, #3d5a6a 50%, #1e3040 100%); }
+body.snowy        { background: linear-gradient(180deg, #d4eaf7 0%, #8dc8e8 50%, #5ba0c8 100%); color:#1a3a5c; }
+body.thunder      { background: linear-gradient(180deg, #2c2c4e 0%, #1a1a32 50%, #0d0d1e 100%); }
+body.night-clear  { background: linear-gradient(180deg, #0a1628 0%, #0d2444 50%, #1a3a6a 100%); }
+body.night-cloud  { background: linear-gradient(180deg, #1c1c2e 0%, #16213e 50%, #0f3460 100%); }
+body.night-rain   { background: linear-gradient(180deg, #0a0e1e 0%, #111827 50%, #1e2a3a 100%); }
+
+.app { max-width: 420px; margin: 0 auto; padding: 0 16px; }
+
+/* ── 検索バー ── */
+.search-bar {
+  display: flex; gap: 8px; padding: 16px 0 8px;
+}
+.search-inner {
+  flex: 1; display: flex; align-items: center;
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 14px; overflow: hidden;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.search-inner input {
+  flex: 1; border: none; background: transparent;
+  padding: 10px 14px; font-size: 0.9rem; color: white;
+  outline: none; font-family: inherit;
+}
+.search-inner input::placeholder { color: rgba(255,255,255,0.6); }
+.search-inner button {
+  border: none; background: rgba(255,255,255,0.25);
+  color: white; padding: 10px 14px; cursor: pointer;
+  font-size: 0.85rem; font-family: inherit; font-weight: 600;
+  border-left: 1px solid rgba(255,255,255,0.2);
+}
+.s-icon {
+  width: 40px; height: 40px; border: none; border-radius: 12px;
+  background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);
+  color: white; font-size: 1.1rem; cursor: pointer; flex-shrink: 0;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+.s-icon:hover { background: rgba(255,255,255,0.3); }
+
+/* ── ヒーロー ── */
+.hero {
+  text-align: center;
+  padding: 20px 0 24px;
+}
+.hero-city {
+  font-size: 1.15rem; font-weight: 400; opacity: .9;
+  margin-bottom: 2px; letter-spacing: .02em;
+}
+.hero-date {
+  font-size: 0.75rem; opacity: .6; margin-bottom: 16px;
+}
+.hero-icon { font-size: 4rem; margin-bottom: 4px; line-height: 1; }
+.hero-temp {
+  font-size: 6rem; font-weight: 100; line-height: 1;
+  letter-spacing: -4px;
+}
+.hero-desc {
+  font-size: 1rem; opacity: .85; margin-top: 6px;
+}
+.hero-hilo {
+  font-size: 0.9rem; opacity: .75; margin-top: 4px;
+}
+.hero-hilo .hi { color: #ffdd57; font-weight: 600; }
+.hero-hilo .lo { color: #a8d8f0; font-weight: 600; margin-left: 10px; }
+
+/* ── スタッツ ── */
+.stats-pills {
+  display: flex; gap: 8px; justify-content: center;
+  flex-wrap: wrap; margin-bottom: 18px;
+}
+.stat-pill {
+  background: rgba(255,255,255,0.18);
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 50px; padding: 5px 14px;
+  font-size: 0.78rem; text-align: center;
+  backdrop-filter: blur(8px);
+}
+.stat-pill span { display: block; font-size: 0.65rem; opacity: .7; }
+
+/* ── ガラスカード ── */
+.glass {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 20px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.glass-title {
+  font-size: 0.7rem; font-weight: 700; opacity: .7;
+  letter-spacing: .1em; text-transform: uppercase; margin-bottom: 12px;
+}
+
+/* ── 時間帯 ── */
+.hourly-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.hourly-scroll::-webkit-scrollbar { display: none; }
+.h-item {
+  min-width: 52px; text-align: center;
+  background: rgba(255,255,255,0.12); border-radius: 14px; padding: 10px 6px;
+  flex-shrink: 0;
+}
+.h-time  { font-size: 0.68rem; opacity: .75; margin-bottom: 4px; }
+.h-icon  { font-size: 1.3rem; }
+.h-temp  { font-size: 0.88rem; font-weight: 600; margin-top: 4px; }
+.h-rain  { font-size: 0.62rem; opacity: .8; margin-top: 2px; }
+
+/* ── 週間 ── */
+.w-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+.w-row:last-child { border-bottom: none; padding-bottom: 0; }
+.w-day  { width: 34px; font-size: 0.85rem; font-weight: 600; }
+.w-icon { width: 26px; font-size: 1.2rem; text-align: center; }
+.w-desc { flex: 1; font-size: 0.75rem; opacity: .75; }
+.w-temp { font-size: 0.85rem; }
+.w-hi   { color: #ffdd57; font-weight: 700; }
+.w-lo   { color: #a8d8f0; margin-left: 8px; }
+
+/* ── ソース比較 ── */
+.sources-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.source-card {
+  background: rgba(255,255,255,0.12); border-radius: 14px;
+  padding: 12px 8px; text-align: center; position: relative;
+}
+.source-badge {
+  position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.35); color: white;
+  font-size: 0.58rem; padding: 2px 8px; border-radius: 50px;
+  font-weight: 700; white-space: nowrap;
+}
+.source-name { font-size: 0.68rem; opacity: .7; margin-bottom: 5px; }
+.source-max  { font-size: 1.3rem; font-weight: 700; color: #ffdd57; line-height: 1; }
+.source-min  { font-size: 0.95rem; color: #a8d8f0; }
+.source-desc { font-size: 0.65rem; opacity: .7; margin-top: 4px; line-height: 1.3; }
+.source-ok   { color: rgba(255,255,255,0.75); }
+.source-fail { color: rgba(255,100,100,0.8); }
+
+.conf-bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.conf-label { font-size: 0.75rem; opacity: .7; white-space: nowrap; }
+.conf-track { flex: 1; height: 6px; background: rgba(255,255,255,0.15); border-radius: 50px; overflow: hidden; }
+.conf-fill  { height: 100%; border-radius: 50px; transition: width .6s ease; }
+.conf-high .conf-fill { background: #68d391; }
+.conf-mid  .conf-fill { background: #f6e05e; }
+.conf-low  .conf-fill { background: #fc8181; }
+.conf-text { font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.conf-high .conf-text { color: #68d391; }
+.conf-mid  .conf-text { color: #f6e05e; }
+.conf-low  .conf-text { color: #fc8181; }
+
+/* ── 服装 ── */
+.outfit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.outfit-grid .full { grid-column: 1 / -1; }
+.outfit-item {
+  background: rgba(255,255,255,0.12); border-radius: 14px;
+  padding: 12px 10px;
+}
+.outfit-cat  { font-size: 0.63rem; opacity: .65; margin-bottom: 5px; letter-spacing: .04em; }
+.outfit-icon { font-size: 1.4rem; margin-bottom: 3px; }
+.outfit-name { font-size: 0.88rem; font-weight: 700; line-height: 1.3; }
+.outfit-sub  { font-size: 0.68rem; opacity: .7; margin-top: 2px; }
+.outfit-item.umbrella-none { background: rgba(104,211,145,0.2); }
+.outfit-item.umbrella-fold { background: rgba(246,224,94,0.18); }
+.outfit-item.umbrella-must { background: rgba(99,179,237,0.22); }
+
+.conf-hint {
+  background: rgba(246,224,94,0.18); border: 1px solid rgba(246,224,94,0.3);
+  border-radius: 12px; padding: 10px 14px;
+  font-size: 0.8rem; line-height: 1.5; opacity: .95;
+}
+.conf-hint.good {
+  background: rgba(104,211,145,0.18); border-color: rgba(104,211,145,0.3);
+}
+
+/* ── フィードバック ── */
+.fb-row { display: flex; gap: 8px; }
+.fb-btn {
+  flex: 1; padding: 10px 6px;
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 14px; background: rgba(255,255,255,0.12);
+  color: white; cursor: pointer; font-size: 0.82rem;
+  font-family: inherit; text-align: center; transition: all .15s;
+}
+.fb-btn:hover { background: rgba(255,255,255,0.25); }
+.fb-btn.cold.active { background: rgba(99,179,237,0.35); border-color: rgba(99,179,237,0.6); }
+.fb-btn.just.active { background: rgba(104,211,145,0.35); border-color: rgba(104,211,145,0.6); }
+.fb-btn.hot.active  { background: rgba(252,129,74,0.35); border-color: rgba(252,129,74,0.6); }
+
+/* ── 記録 ── */
+.hist-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1);
+  font-size: 0.8rem;
+}
+.hist-item:last-child { border-bottom: none; }
+.hist-date { opacity: .6; white-space: nowrap; width: 52px; }
+.hist-outfit { flex: 1; }
+.hist-tag {
+  display: inline-block; background: rgba(255,255,255,0.12);
+  border-radius: 50px; padding: 1px 8px; margin: 1px 2px; font-size: 0.68rem;
+}
+.hist-fb { font-size: 1rem; }
+
+/* ── キャリブレーション パネル ── */
+.panel-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5); z-index: 200;
+  display: flex; align-items: flex-end;
+}
+.panel {
+  background: rgba(20,30,50,0.92); backdrop-filter: blur(30px);
+  border-radius: 24px 24px 0 0; padding: 24px 20px 40px;
+  width: 100%; max-width: 420px; margin: 0 auto;
+  border: 1px solid rgba(255,255,255,0.15); border-bottom: none;
+  color: white;
+}
+.panel h3 { font-size: 1rem; margin-bottom: 16px; }
+.panel-close { float: right; background: none; border: none; font-size: 1.4rem; cursor: pointer; color: rgba(255,255,255,0.6); }
+
+.calib-wrap { display: flex; flex-direction: column; gap: 10px; }
+.calib-row  { display: flex; align-items: center; gap: 12px; }
+.calib-labels { display: flex; justify-content: space-between; font-size: 0.75rem; opacity: .6; }
+input[type=range] {
+  flex: 1; height: 6px; -webkit-appearance: none; appearance: none;
+  background: linear-gradient(to right, rgba(99,179,237,0.6), rgba(252,129,74,0.6));
+  border-radius: 50px; outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+  background: white; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+.calib-value { font-size: 0.9rem; font-weight: 700; width: 52px; text-align: center; }
+.panel-save {
+  margin-top: 14px; width: 100%; padding: 13px;
+  background: rgba(255,255,255,0.2); color: white;
+  border: 1px solid rgba(255,255,255,0.3); border-radius: 14px;
+  font-size: 1rem; font-family: inherit; font-weight: 700; cursor: pointer;
+}
+
+/* ── ローディング・エラー ── */
+.loading-screen {
+  text-align: center; padding: 60px 20px;
+  font-size: 1.1rem; opacity: .8;
+}
+.error-msg {
+  background: rgba(252,129,74,0.25); border: 1px solid rgba(252,129,74,0.4);
+  border-radius: 14px; padding: 12px 16px; font-size: 0.85rem;
+  text-align: center; margin: 10px 0; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.hidden { display: none !important; }
+.refresh-spin { animation: spin 1s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="sunny-day">
+
+<div class="app">
+
+  <!-- 検索バー -->
+  <div class="search-bar">
+    <div class="search-inner">
+      <input type="text" id="cityInput" placeholder="都市名（例：東京、大阪）"
+             onkeydown="if(event.key==='Enter')doSearch()">
+      <button onclick="doSearch()">検索</button>
+    </div>
+    <button class="s-icon" onclick="getGPS()" title="現在地">📍</button>
+    <button class="s-icon" id="refreshBtn" onclick="refresh()" title="更新">🔄</button>
+    <button class="s-icon" onclick="openSettings()" title="設定">⚙️</button>
+  </div>
+
+  <div id="errorMsg" class="error-msg hidden"></div>
+  <div id="loadingMsg" class="loading-screen hidden">🌀&nbsp; 天気データを取得中…</div>
+
+  <div id="mainContent" class="hidden">
+
+    <!-- ヒーロー -->
+    <div class="hero">
+      <div class="hero-city" id="bCity">—</div>
+      <div class="hero-date" id="bDate">—</div>
+      <div class="hero-icon" id="bIcon">⛅</div>
+      <div class="hero-temp"><span id="bTemp">—</span>°</div>
+      <div class="hero-desc" id="bDesc">—</div>
+      <div class="hero-hilo">
+        <span class="hi">▲ <span id="bMax">—</span>°</span>
+        <span class="lo">▼ <span id="bMin">—</span>°</span>
+      </div>
+    </div>
+
+    <!-- スタッツ pills -->
+    <div class="stats-pills">
+      <div class="stat-pill"><span>体感</span><span id="bFeels">—°</span></div>
+      <div class="stat-pill"><span>湿度</span><span id="bHumid">—%</span></div>
+      <div class="stat-pill"><span>風速</span><span id="bWind">—</span></div>
+      <div class="stat-pill"><span>降水</span><span id="bRain">—mm</span></div>
+    </div>
+
+    <!-- 時間帯 -->
+    <div class="glass">
+      <div class="glass-title">🕐 時間帯予報</div>
+      <div class="hourly-scroll" id="hourlyForecast"></div>
+    </div>
+
+    <!-- 3ソース比較 -->
+    <div class="glass">
+      <div class="glass-title">📡 3ソース比較</div>
+      <div class="sources-grid">
+        <div class="source-card">
+          <div class="source-badge">公式</div>
+          <div class="source-name">気象庁</div>
+          <div class="source-max" id="jmaMax">—°</div>
+          <div class="source-min" id="jmaMin">—°</div>
+          <div class="source-desc" id="jmaDesc">取得中…</div>
+        </div>
+        <div class="source-card">
+          <div class="source-badge">欧州</div>
+          <div class="source-name">ECMWF</div>
+          <div class="source-max" id="ecmwfMax">—°</div>
+          <div class="source-min" id="ecmwfMin">—°</div>
+          <div class="source-desc" id="ecmwfDesc">取得中…</div>
+        </div>
+        <div class="source-card">
+          <div class="source-badge">数値モデル</div>
+          <div class="source-name">気象庁MSM</div>
+          <div class="source-max" id="gfsMax">—°</div>
+          <div class="source-min" id="gfsMin">—°</div>
+          <div class="source-desc" id="gfsDesc">取得中…</div>
+        </div>
+      </div>
+      <div class="conf-bar conf-high" id="confBar">
+        <span class="conf-label">一致度</span>
+        <div class="conf-track"><div class="conf-fill" id="confFill" style="width:0%"></div></div>
+        <span class="conf-text" id="confText">—</span>
+      </div>
+    </div>
+
+    <!-- 服装 -->
+    <div class="glass">
+      <div class="glass-title">👗 今日の服装</div>
+      <div class="outfit-grid" id="outfitGrid"></div>
+      <div id="confHint"></div>
+    </div>
+
+    <!-- 週間 -->
+    <div class="glass">
+      <div class="glass-title">📅 週間予報</div>
+      <div id="weeklyForecast"></div>
+    </div>
+
+    <!-- フィードバック -->
+    <div class="glass" id="feedbackCard">
+      <div class="glass-title">📝 今日の服装、どうでしたか？</div>
+      <div class="fb-row">
+        <button class="fb-btn cold" onclick="giveFeedback('cold')">🥶 寒かった</button>
+        <button class="fb-btn just" onclick="giveFeedback('just')">😊 ちょうどよかった</button>
+        <button class="fb-btn hot"  onclick="giveFeedback('hot')">🥵 暑かった</button>
+      </div>
+      <div id="fbResult" class="hidden" style="text-align:center;padding:10px;font-size:0.82rem;opacity:.8"></div>
+    </div>
+
+    <!-- 着こなし記録 -->
+    <div class="glass hidden" id="historyCard">
+      <div class="glass-title">📖 着こなし記録</div>
+      <div id="historyList"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- キャリブレーション パネル -->
+<div class="panel-overlay hidden" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="panel">
+    <button class="panel-close" onclick="closeSettings()">✕</button>
+    <h3>⚙️ 体感キャリブレーション</h3>
+    <div class="calib-wrap">
+      <p style="font-size:0.82rem;opacity:.7;line-height:1.6;margin-bottom:6px">
+        毎日「どうだった？」に答えると自動調整されます。<br>
+        手動でも変更できます。
+      </p>
+      <div class="calib-row">
+        <span style="font-size:.85rem">体感</span>
+        <input type="range" id="calibSlider" min="-5" max="5" step="0.5" value="0" oninput="updateCalibDisplay()">
+        <div class="calib-value" id="calibDisplay">±0°</div>
+      </div>
+      <div class="calib-labels">
+        <span>🥵 暑がり（薄着）</span>
+        <span>🥶 寒がり（厚着）</span>
+      </div>
+      <button class="panel-save" onclick="saveCalib()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────
+// State
+// ──────────────────────────────
+let state = {
+  lat: 35.6762, lon: 139.6503,
+  cityLabel: '東京都',
+  prefCode: '130000',
+  calib: parseFloat(localStorage.getItem('calib') || '0'),
+  mainData: null, ecmwfData: null, msmData: null, jmaData: null,
+};
+
+const DAYS = ['日','月','火','水','木','金','土'];
+const WMO = {
+  0:{l:'快晴',i:'☀️'}, 1:{l:'ほぼ晴れ',i:'🌤'}, 2:{l:'一部曇り',i:'⛅'}, 3:{l:'曇り',i:'☁️'},
+  45:{l:'霧',i:'🌫️'}, 48:{l:'霧氷',i:'🌫️'},
+  51:{l:'霧雨',i:'🌦️'}, 53:{l:'雨',i:'🌧️'}, 55:{l:'強雨',i:'🌧️'},
+  61:{l:'小雨',i:'🌦️'}, 63:{l:'雨',i:'🌧️'}, 65:{l:'大雨',i:'🌧️'},
+  71:{l:'小雪',i:'🌨️'}, 73:{l:'雪',i:'❄️'}, 75:{l:'大雪',i:'🌨️'}, 77:{l:'霰',i:'🌨️'},
+  80:{l:'にわか雨',i:'🌦️'}, 81:{l:'にわか雨',i:'🌧️'}, 82:{l:'激しい雨',i:'⛈️'},
+  85:{l:'にわか雪',i:'🌨️'}, 86:{l:'大雪',i:'🌨️'},
+  95:{l:'雷雨',i:'⛈️'}, 96:{l:'雷・雹',i:'⛈️'}, 99:{l:'激しい雷雨',i:'⛈️'},
+};
+
+const JMA_CODES = {
+  '北海道':'016000','青森県':'020000','岩手県':'030000','宮城県':'040000',
+  '秋田県':'050000','山形県':'060000','福島県':'070000','茨城県':'080000',
+  '栃木県':'090000','群馬県':'100000','埼玉県':'110000','千葉県':'120000',
+  '東京都':'130000','神奈川県':'140000','新潟県':'150000','富山県':'160000',
+  '石川県':'170000','福井県':'180000','山梨県':'190000','長野県':'200000',
+  '岐阜県':'210000','静岡県':'220000','愛知県':'230000','三重県':'240000',
+  '滋賀県':'250000','京都府':'260000','大阪府':'270000','兵庫県':'280000',
+  '奈良県':'290000','和歌山県':'300000','鳥取県':'310000','島根県':'320000',
+  '岡山県':'330000','広島県':'340000','山口県':'350000','徳島県':'360000',
+  '香川県':'370000','愛媛県':'380000','高知県':'390000','福岡県':'400000',
+  '佐賀県':'410000','長崎県':'420000','熊本県':'430000','大分県':'440000',
+  '宮崎県':'450000','鹿児島県':'460100','沖縄県':'471000',
+};
+
+function wmo(code) { return WMO[code] || {l:'—',i:'🌡️'}; }
+
+// ──────────────────────────────
+// 動的テーマ
+// ──────────────────────────────
+function setBodyTheme(wmoCode, hour) {
+  const isNight = hour < 5 || hour >= 19;
+  const isMorn  = hour >= 5 && hour < 8;
+  const isEve   = hour >= 17 && hour < 19;
+  const isSnow  = [71,73,75,77,85,86].includes(wmoCode);
+  const isRain  = [51,53,55,61,63,65,80,81,82].includes(wmoCode);
+  const isThund = [95,96,99].includes(wmoCode);
+  const isClear = [0,1].includes(wmoCode);
+  const isCloud = [2,3,45,48].includes(wmoCode);
+
+  let cls = 'sunny-day';
+  if (isNight) {
+    cls = isRain ? 'night-rain' : isCloud ? 'night-cloud' : 'night-clear';
+  } else if (isThund) {
+    cls = 'thunder';
+  } else if (isSnow) {
+    cls = 'snowy';
+  } else if (isRain) {
+    cls = 'rainy';
+  } else if (isCloud) {
+    cls = wmoCode === 3 ? 'cloudy' : 'partly-cloud';
+  } else if (isMorn || isEve) {
+    cls = isEve ? 'sunny-eve' : 'sunny-morn';
+  } else {
+    cls = 'sunny-day';
+  }
+  document.body.className = cls;
+}
+
+// ──────────────────────────────
+// 服装ロジック
+// ──────────────────────────────
+function outfitAdvice(maxT, minT, precipProb, wmoCode) {
+  const adj = state.calib;
+  const avgT = (maxT + minT) / 2 + adj;
+  const isSnow = [71,73,75,77,85,86].includes(wmoCode);
+
+  let inner, tops, outer, bottoms, umbrella, umbrellaClass;
+
+  if (avgT >= 25)      inner = {i:'👕',n:'なし',s:'肌着不要'};
+  else if (avgT >= 20) inner = {i:'👕',n:'普通のインナー',s:'薄手でOK'};
+  else if (avgT >= 14) inner = {i:'🧣',n:'普通のインナー',s:'長袖インナー'};
+  else if (avgT >= 9)  inner = {i:'🧣',n:'ヒートテック薄手',s:'保温インナー'};
+  else if (avgT >= 3)  inner = {i:'🧤',n:'ヒートテック',s:'厚手も可'};
+  else                 inner = {i:'🧤',n:'ヒートテック極暖',s:'最厚手'};
+
+  if (avgT >= 27)      tops = {i:'👕',n:'Tシャツ',s:'ノースリーブも可'};
+  else if (avgT >= 22) tops = {i:'👕',n:'Tシャツ',s:'薄手1枚'};
+  else if (avgT >= 17) tops = {i:'👔',n:'長袖シャツ',s:'カットソー'};
+  else if (avgT >= 12) tops = {i:'🧥',n:'ニット（薄手）',s:'カーデも可'};
+  else if (avgT >= 6)  tops = {i:'🧥',n:'ニット',s:'厚手ニット'};
+  else                 tops = {i:'🧥',n:'厚手ニット',s:'セーター'};
+
+  if (avgT >= 23)      outer = {i:'—',n:'アウター不要',s:'上着なしでOK'};
+  else if (avgT >= 18) outer = {i:'🎽',n:'薄手カーディガン',s:'夕方用に持って'};
+  else if (avgT >= 13) outer = {i:'🧥',n:'ジャケット',s:'薄手コートも可'};
+  else if (avgT >= 7)  outer = {i:'🧥',n:'コート',s:'ウールコートなど'};
+  else if (avgT >= 1)  outer = {i:'🧥',n:'厚手コート',s:'ダウン可'};
+  else                 outer = {i:'🥋',n:'ダウンジャケット',s:'厚手ダウン推奨'};
+
+  if (avgT >= 24)      bottoms = {i:'👖',n:'薄手パンツ',s:'ショーツも可'};
+  else if (avgT >= 16) bottoms = {i:'👖',n:'普通のパンツ',s:'チノ・スラックス'};
+  else                 bottoms = {i:'👖',n:'厚手パンツ',s:'デニム・裏起毛'};
+
+  if (isSnow)                { umbrella = {i:'☃️',n:'防雪グッズ',s:'長靴・滑り止め'}; umbrellaClass='umbrella-must'; }
+  else if (precipProb >= 60) { umbrella = {i:'☂️',n:'傘必須',s:'確実に雨の予報'}; umbrellaClass='umbrella-must'; }
+  else if (precipProb >= 35) { umbrella = {i:'🌂',n:'折り畳み傘',s:'降水確率'+precipProb+'%'}; umbrellaClass='umbrella-fold'; }
+  else if (precipProb >= 20) { umbrella = {i:'🌂',n:'念のため傘',s:'降水確率'+precipProb+'%'}; umbrellaClass='umbrella-fold'; }
+  else                       { umbrella = {i:'✅',n:'傘不要',s:'雨の心配なし'}; umbrellaClass='umbrella-none'; }
+
+  return { inner, tops, outer, bottoms, umbrella, umbrellaClass };
+}
+
+function renderOutfit(maxT, minT, precipProb, wmoCode, confidence) {
+  const o = outfitAdvice(maxT, minT, precipProb, wmoCode);
+  const cats = [
+    {cat:'インナー', ...o.inner, extra:''},
+    {cat:'トップス', ...o.tops, extra:''},
+    {cat:'アウター', ...o.outer, extra:''},
+    {cat:'ボトムス', ...o.bottoms, extra:''},
+    {cat:'傘・雨対策', ...o.umbrella, extra:o.umbrellaClass, full:true},
+  ];
+  document.getElementById('outfitGrid').innerHTML = cats.map(c =>
+    `<div class="outfit-item ${c.full?'full':''} ${c.extra}">
+      <div class="outfit-cat">${c.cat}</div>
+      <div class="outfit-icon">${c.i}</div>
+      <div class="outfit-name">${c.n}</div>
+      <div class="outfit-sub">${c.s}</div>
+    </div>`
+  ).join('');
+
+  const adj = state.calib !== 0 ? `（体感補正 ${state.calib>0?'+':''}${state.calib}°反映済み）` : '';
+  let hint = '';
+  if (confidence < 40) {
+    hint = `<div class="conf-hint" style="margin-top:10px">⚠️ ソース間で予測がずれています。重ね着で対応するのがおすすめです。${adj}</div>`;
+  } else if (confidence < 70) {
+    hint = `<div class="conf-hint" style="margin-top:10px">🤔 予測に少し差があります。念のため羽織りを1枚持って。${adj}</div>`;
+  } else {
+    hint = `<div class="conf-hint good" style="margin-top:10px">✅ 3ソースほぼ一致。服装アドバイスの信頼度は高いです。${adj}</div>`;
+  }
+  document.getElementById('confHint').innerHTML = hint;
+}
+
+// ──────────────────────────────
+// 一致度
+// ──────────────────────────────
+function calcConfidence(sources) {
+  const maxes = sources.map(s => s.max).filter(v => v != null);
+  const mins  = sources.map(s => s.min).filter(v => v != null);
+  if (maxes.length < 2) return 100;
+  const spread = Math.max(Math.max(...maxes)-Math.min(...maxes), Math.max(...mins)-Math.min(...mins));
+  if (spread <= 1.5) return 95;
+  if (spread <= 3)   return 75;
+  if (spread <= 5)   return 45;
+  return 20;
+}
+
+function renderConfidence(conf) {
+  const bar  = document.getElementById('confBar');
+  const fill = document.getElementById('confFill');
+  const text = document.getElementById('confText');
+  fill.style.width = conf + '%';
+  bar.className = 'conf-bar ' + (conf >= 70 ? 'conf-high' : conf >= 40 ? 'conf-mid' : 'conf-low');
+  text.textContent = conf >= 70 ? `高い (${conf}%)` : conf >= 40 ? `やや低め (${conf}%)` : `低い (${conf}%)`;
+}
+
+// ──────────────────────────────
+// フェッチ
+// ──────────────────────────────
+async function fetchMain(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,precipitation`
+    + `&hourly=temperature_2m,weather_code,precipitation_probability`
+    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`
+    + `&timezone=Asia%2FTokyo&forecast_days=7&wind_speed_unit=ms`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('天気データの取得に失敗しました');
+  return await res.json();
+}
+
+async function fetchECMWF(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    + `&daily=temperature_2m_max,temperature_2m_min,weather_code`
+    + `&models=ecmwf_ifs025&timezone=Asia%2FTokyo&forecast_days=7`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('ECMWF fetch failed');
+  return await res.json();
+}
+
+async function fetchMSM(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+    + `&daily=temperature_2m_max,temperature_2m_min,weather_code`
+    + `&models=jma_seamless&timezone=Asia%2FTokyo&forecast_days=7`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('JMA MSM fetch failed');
+  return await res.json();
+}
+
+async function fetchJMA(prefCode) {
+  if (!prefCode) return null;
+  const res = await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${prefCode}.json`);
+  if (!res.ok) throw new Error('JMA fetch failed');
+  return await res.json();
+}
+
+function parseJMA(data) {
+  try {
+    const ts = data[0].timeSeries;
+    let maxTemp = null, minTemp = null;
+    for (const series of ts) {
+      for (const area of (series.areas || [])) {
+        if (area.temps && area.temps.length >= 2) {
+          const t0 = parseFloat(area.temps[0]);
+          const t1 = parseFloat(area.temps[1]);
+          if (!isNaN(t0) && !isNaN(t1)) {
+            minTemp = Math.min(t0, t1);
+            maxTemp = Math.max(t0, t1);
+            break;
+          }
+        }
+      }
+      if (maxTemp !== null) break;
+    }
+    let weatherDesc = '';
+    for (const area of (ts[0]?.areas || [])) {
+      if (area.weathers?.[0]) {
+        weatherDesc = area.weathers[0].replace(/\s+/g,' ').trim().substring(0, 20);
+        break;
+      }
+    }
+    return { max: maxTemp, min: minTemp, desc: weatherDesc || '—' };
+  } catch(e) { return null; }
+}
+
+// ──────────────────────────────
+// メインレンダー
+// ──────────────────────────────
+async function loadWeather() {
+  setLoading(true);
+  clearError();
+  const { lat, lon } = state;
+
+  try {
+    const [mainResult, ecmwfResult, msmResult, jmaResult] = await Promise.allSettled([
+      fetchMain(lat, lon),
+      fetchECMWF(lat, lon),
+      fetchMSM(lat, lon),
+      fetchJMA(state.prefCode),
+    ]);
+
+    state.mainData  = mainResult.status  === 'fulfilled' ? mainResult.value  : null;
+    state.ecmwfData = ecmwfResult.status === 'fulfilled' ? ecmwfResult.value : null;
+    state.msmData   = msmResult.status   === 'fulfilled' ? msmResult.value   : null;
+    state.jmaData   = jmaResult.status   === 'fulfilled' ? jmaResult.value   : null;
+
+    if (!state.mainData) throw new Error('天気データの取得に失敗しました');
+
+    const main = state.mainData;
+    const ecmwf = state.ecmwfData;
+    const msm   = state.msmData;
+    const jmaParsed = state.jmaData ? parseJMA(state.jmaData) : null;
+
+    const mainMax = Math.round(main.daily.temperature_2m_max[0]);
+    const mainMin = Math.round(main.daily.temperature_2m_min[0]);
+    const ecMax   = ecmwf ? Math.round(ecmwf.daily.temperature_2m_max[0]) : null;
+    const ecMin   = ecmwf ? Math.round(ecmwf.daily.temperature_2m_min[0]) : null;
+    const msmMax  = msm   ? Math.round(msm.daily.temperature_2m_max[0])   : null;
+    const msmMin  = msm   ? Math.round(msm.daily.temperature_2m_min[0])   : null;
+    const jmaMax  = jmaParsed?.max != null ? Math.round(jmaParsed.max) : null;
+    const jmaMin  = jmaParsed?.min != null ? Math.round(jmaParsed.min) : null;
+
+    const setSrc = (idMax, idMin, idDesc, max, min, desc, ok) => {
+      document.getElementById(idMax).textContent  = max != null ? max + '°' : '—';
+      document.getElementById(idMin).textContent  = min != null ? min + '°' : '—';
+      document.getElementById(idDesc).textContent = ok ? (desc || '—') : '取得失敗';
+      document.getElementById(idDesc).className   = 'source-desc ' + (ok ? 'source-ok' : 'source-fail');
+    };
+
+    setSrc('jmaMax','jmaMin','jmaDesc',       jmaMax, jmaMin, jmaParsed?.desc || '—', !!jmaParsed);
+    setSrc('ecmwfMax','ecmwfMin','ecmwfDesc', ecMax,  ecMin,  ecmwf ? wmo(ecmwf.daily.weather_code[0]).l : null, !!ecmwf);
+    setSrc('gfsMax','gfsMin','gfsDesc',       msmMax, msmMin, msm   ? wmo(msm.daily.weather_code[0]).l   : null, !!msm);
+
+    const availSources = [
+      { max: mainMax, min: mainMin },
+      ecMax  != null ? { max: ecMax,  min: ecMin  } : null,
+      msmMax != null ? { max: msmMax, min: msmMin } : null,
+      jmaMax != null ? { max: jmaMax, min: jmaMin } : null,
+    ].filter(Boolean);
+    const conf = calcConfidence(availSources);
+    renderConfidence(conf);
+
+    const allMaxes = [mainMax, ecMax, msmMax, jmaMax].filter(v => v != null);
+    const allMins  = [mainMin, ecMin, msmMin, jmaMin].filter(v => v != null);
+    const avgMax = Math.round(allMaxes.reduce((a,b)=>a+b,0) / allMaxes.length);
+    const avgMin = Math.round(allMins.reduce((a,b)=>a+b,0)  / allMins.length);
+
+    const cur = main.current;
+    const w = wmo(cur.weather_code);
+    const now = new Date();
+
+    // 背景テーマ
+    setBodyTheme(cur.weather_code, now.getHours());
+
+    document.getElementById('bCity').textContent  = state.cityLabel;
+    document.getElementById('bDate').textContent  =
+      `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日（${DAYS[now.getDay()]}）`;
+    document.getElementById('bIcon').textContent  = w.i;
+    document.getElementById('bTemp').textContent  = Math.round(cur.temperature_2m);
+    document.getElementById('bDesc').textContent  = w.l;
+    document.getElementById('bMax').textContent   = avgMax;
+    document.getElementById('bMin').textContent   = avgMin;
+    document.getElementById('bFeels').textContent = `${Math.round(cur.apparent_temperature)}°`;
+    document.getElementById('bHumid').textContent = `${cur.relative_humidity_2m}%`;
+    document.getElementById('bWind').textContent  = `${cur.wind_speed_10m}m/s`;
+    document.getElementById('bRain').textContent  = `${main.daily.precipitation_sum[0]}mm`;
+
+    const maxPrecip = main.daily.precipitation_probability_max[0] ?? 0;
+    renderOutfit(avgMax, avgMin, maxPrecip, main.daily.weather_code[0], conf);
+    renderHourly(main.hourly, now);
+    renderWeekly(main.daily, msm?.daily);
+    renderHistory();
+    checkTodayFeedback();
+
+    setLoading(false);
+    document.getElementById('mainContent').classList.remove('hidden');
+
+    savePendingRecord(avgMax, avgMin, maxPrecip, main.daily.weather_code[0], conf);
+
+  } catch(e) {
+    setLoading(false);
+    showError('⚠️ ' + e.message);
+  }
+}
+
+function renderHourly(hourly, now) {
+  let html = '', count = 0;
+  for (let i = 0; i < hourly.time.length && count < 24; i++) {
+    const t = new Date(hourly.time[i]);
+    if (t <= now) continue;
+    const h = t.getHours();
+    const label = h === 0 ? `${t.getMonth()+1}/${t.getDate()}` : `${h}時`;
+    const w = wmo(hourly.weather_code[i]);
+    const pp = hourly.precipitation_probability[i];
+    html += `<div class="h-item">
+      <div class="h-time">${label}</div>
+      <div class="h-icon">${w.i}</div>
+      <div class="h-temp">${Math.round(hourly.temperature_2m[i])}°</div>
+      ${pp >= 20 ? `<div class="h-rain">💧${pp}%</div>` : ''}
+    </div>`;
+    count++;
+  }
+  document.getElementById('hourlyForecast').innerHTML = html;
+}
+
+function renderWeekly(mainDaily, msmDaily) {
+  let html = '';
+  for (let i = 0; i < mainDaily.time.length; i++) {
+    const dt = new Date(mainDaily.time[i] + 'T00:00:00');
+    const w  = wmo(mainDaily.weather_code[i]);
+    const mMax = Math.round(mainDaily.temperature_2m_max[i]);
+    const mMin = Math.round(mainDaily.temperature_2m_min[i]);
+    const sMax = msmDaily ? Math.round(msmDaily.temperature_2m_max[i]) : null;
+    const sMin = msmDaily ? Math.round(msmDaily.temperature_2m_min[i]) : null;
+    const hi = sMax != null ? Math.round((mMax + sMax) / 2) : mMax;
+    const lo = sMin != null ? Math.round((mMin + sMin) / 2) : mMin;
+    const precip = mainDaily.precipitation_sum[i];
+    const label = i === 0 ? '今日' : i === 1 ? '明日' : DAYS[dt.getDay()];
+    html += `<div class="w-row">
+      <div class="w-day">${label}</div>
+      <div class="w-icon">${w.i}</div>
+      <div class="w-desc">${w.l}${precip > 0 ? ` 💧${precip}mm` : ''}</div>
+      <div class="w-temp"><span class="w-hi">${hi}°</span><span class="w-lo">${lo}°</span></div>
+    </div>`;
+  }
+  document.getElementById('weeklyForecast').innerHTML = html;
+}
+
+// ──────────────────────────────
+// 記録・フィードバック
+// ──────────────────────────────
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function savePendingRecord(maxT, minT, precipProb, wmoCode, conf) {
+  const key = todayKey();
+  if (localStorage.getItem('hist_' + key)) return;
+  const o = outfitAdvice(maxT, minT, precipProb, wmoCode);
+  localStorage.setItem('hist_' + key, JSON.stringify({
+    date: key, city: state.cityLabel, maxT, minT, precipProb, wmoCode, conf,
+    inner: o.inner.n, tops: o.tops.n, outer: o.outer.n, bottoms: o.bottoms.n,
+    umbrella: o.umbrella.n, feedback: null,
+  }));
+}
+
+function giveFeedback(type) {
+  const key = todayKey();
+  const record = JSON.parse(localStorage.getItem('hist_' + key) || 'null');
+  if (!record) return;
+  record.feedback = type;
+  localStorage.setItem('hist_' + key, JSON.stringify(record));
+
+  if (type === 'cold') state.calib = Math.min(5, state.calib + 0.5);
+  else if (type === 'hot') state.calib = Math.max(-5, state.calib - 0.5);
+  localStorage.setItem('calib', state.calib);
+
+  document.querySelectorAll('.fb-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.fb-btn.${type}`)?.classList.add('active');
+
+  const msgs = { cold:'🥶 寒かった → 次回から少し厚着方向に調整', just:'😊 ぴったり！次回も同じ方向で', hot:'🥵 暑かった → 次回から少し薄着方向に調整' };
+  const r = document.getElementById('fbResult');
+  r.textContent = msgs[type];
+  r.classList.remove('hidden');
+  renderHistory();
+}
+
+function checkTodayFeedback() {
+  const record = JSON.parse(localStorage.getItem('hist_' + todayKey()) || 'null');
+  if (!record?.feedback) return;
+  document.querySelector(`.fb-btn.${record.feedback}`)?.classList.add('active');
+  const msgs = { cold:'🥶 寒かった', just:'😊 ちょうどよかった', hot:'🥵 暑かった' };
+  const r = document.getElementById('fbResult');
+  r.textContent = '今日の評価: ' + msgs[record.feedback];
+  r.classList.remove('hidden');
+}
+
+function renderHistory() {
+  const items = [];
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const r = JSON.parse(localStorage.getItem('hist_' + key) || 'null');
+    if (r) items.push(r);
+  }
+  const card = document.getElementById('historyCard');
+  if (!items.length) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const fbIcon = { cold:'🥶', just:'😊', hot:'🥵' };
+  document.getElementById('historyList').innerHTML = items.map(r =>
+    `<div class="hist-item">
+      <div class="hist-date">${r.date.slice(5)}</div>
+      <div class="hist-outfit">
+        <span class="hist-tag">${r.inner}</span><span class="hist-tag">${r.tops}</span>
+        <span class="hist-tag">${r.outer}</span><span class="hist-tag">${r.umbrella}</span>
+      </div>
+      <div class="hist-fb">${fbIcon[r.feedback] || '—'}</div>
+    </div>`
+  ).join('');
+}
+
+// ──────────────────────────────
+// 検索・GPS
+// ──────────────────────────────
+async function doSearch() {
+  const q = document.getElementById('cityInput').value.trim();
+  if (!q) return;
+  clearError(); setLoading(true);
+  try {
+    const geo = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&accept-language=ja&addressdetails=1`, {headers:{'User-Agent':'WeatherOutfitApp/2.0'}});
+    const gd = await geo.json();
+    if (!gd.length) throw new Error(`「${q}」が見つかりませんでした`);
+    const { lat, lon, address } = gd[0];
+    state.lat = parseFloat(lat); state.lon = parseFloat(lon);
+    state.prefCode = JMA_CODES[address?.state || ''] || null;
+    state.cityLabel = q.substring(0, 12);
+    await loadWeather();
+  } catch(e) { setLoading(false); showError('⚠️ ' + e.message); }
+}
+
+function getGPS() {
+  if (!navigator.geolocation) { showError('位置情報が使えません'); return; }
+  setLoading(true);
+  navigator.geolocation.getCurrentPosition(async pos => {
+    state.lat = pos.coords.latitude; state.lon = pos.coords.longitude;
+    try {
+      const rev = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${state.lat}&lon=${state.lon}&format=json&accept-language=ja`, {headers:{'User-Agent':'WeatherOutfitApp/2.0'}});
+      const rd = await rev.json();
+      state.prefCode = JMA_CODES[rd.address?.state || ''] || null;
+      state.cityLabel = (rd.address?.city || rd.address?.town || rd.address?.village || '現在地').substring(0,12);
+      document.getElementById('cityInput').value = state.cityLabel;
+    } catch {}
+    await loadWeather();
+  }, () => { setLoading(false); showError('位置情報の取得に失敗しました'); });
+}
+
+function refresh() {
+  const btn = document.getElementById('refreshBtn');
+  btn.innerHTML = '<span class="refresh-spin">🔄</span>';
+  loadWeather().finally(() => { btn.innerHTML = '🔄'; });
+}
+
+// ──────────────────────────────
+// キャリブレーション
+// ──────────────────────────────
+function openSettings() {
+  document.getElementById('calibSlider').value = state.calib;
+  updateCalibDisplay();
+  document.getElementById('settingsOverlay').classList.remove('hidden');
+}
+function closeSettings() { document.getElementById('settingsOverlay').classList.add('hidden'); }
+function updateCalibDisplay() {
+  const v = parseFloat(document.getElementById('calibSlider').value);
+  document.getElementById('calibDisplay').textContent = (v >= 0 ? '+' : '') + v + '°';
+}
+function saveCalib() {
+  state.calib = parseFloat(document.getElementById('calibSlider').value);
+  localStorage.setItem('calib', state.calib);
+  closeSettings();
+  if (state.mainData) {
+    const main = state.mainData;
+    const jmaParsed = state.jmaData ? parseJMA(state.jmaData) : null;
+    const allMaxes = [
+      Math.round(main.daily.temperature_2m_max[0]),
+      state.ecmwfData ? Math.round(state.ecmwfData.daily.temperature_2m_max[0]) : null,
+      state.msmData   ? Math.round(state.msmData.daily.temperature_2m_max[0])   : null,
+      jmaParsed?.max != null ? Math.round(jmaParsed.max) : null,
+    ].filter(v => v != null);
+    const allMins = [
+      Math.round(main.daily.temperature_2m_min[0]),
+      state.ecmwfData ? Math.round(state.ecmwfData.daily.temperature_2m_min[0]) : null,
+      state.msmData   ? Math.round(state.msmData.daily.temperature_2m_min[0])   : null,
+      jmaParsed?.min != null ? Math.round(jmaParsed.min) : null,
+    ].filter(v => v != null);
+    const avgMax = Math.round(allMaxes.reduce((a,b)=>a+b,0) / allMaxes.length);
+    const avgMin = Math.round(allMins.reduce((a,b)=>a+b,0)  / allMins.length);
+    renderOutfit(avgMax, avgMin, main.daily.precipitation_probability_max[0] ?? 0, main.daily.weather_code[0], 75);
+  }
+}
+
+// ──────────────────────────────
+// Util
+// ──────────────────────────────
+function setLoading(on) { document.getElementById('loadingMsg').classList.toggle('hidden', !on); }
+function showError(msg) { const el = document.getElementById('errorMsg'); el.textContent = msg; el.classList.remove('hidden'); }
+function clearError()   { document.getElementById('errorMsg').classList.add('hidden'); }
+
+window.onload = () => {
+  document.getElementById('cityInput').value = '東京';
+  loadWeather();
+};
+</script>
+</body>
+</html>
